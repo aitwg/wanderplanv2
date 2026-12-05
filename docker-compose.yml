@@ -1,0 +1,12 @@
+services:
+  wanderplan:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:?VITE_SUPABASE_URL is required in .env}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:?VITE_SUPABASE_ANON_KEY is required in .env}
+    container_name: wanderplan
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:80"

@@ -1,0 +1,50 @@
+name: Deploy to VPS (Docker Compose)
+
+# Optional workflow if you run WanderPlan via Docker Compose on your VPS.
+# To trigger automatically on push to main, add:
+#   push:
+#     branches: [main]
+# and disable/remove deploy-vps.yml to avoid running both.
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy-docker:
+    name: Pull & Rebuild Docker on VPS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Configure SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          PORT="${VPS_PORT:-22}"
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Update & restart container on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          PORT="${VPS_PORT:-22}"
+          APP_DIR="${VPS_APP_DIR:-~/wanderplanv2}"
+          ssh -i ~/.ssh/deploy_key -p "$PORT" "${VPS_USER}@${VPS_HOST}" "
+            set -euo pipefail
+            cd ${APP_DIR}
+            git pull --ff-only origin main
+            docker compose up -d --build
+            docker image prune -f
+          "
+
+      - name: Clean up SSH key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
